@@ -30,6 +30,7 @@
 
 ### Changed (breaking)
 
+- Time in ranges follow the consensus bounds (Battelino 2019): <54, 54-69, 70-180, 181-250 and >250 mg/dL. Readings at 70 and 180 mg/dL now count as in range, 54 as level 1 hypoglycemia and 250 as level 1 hyperglycemia. The tight target is 70-140 mg/dL inclusive. TIR, TITR, TBR, TAR, GRI, COGI and the AGP time-in-ranges bar change accordingly.
 - `cvga` takes one profile or a list of profiles and returns `(profile_assessment, profile_coordinates, best_control_index, best_controlled_coordinates)`. `Agata` still reports the scalar per profile.
 - `find_extended_hypoglycemic_events` default threshold moves from 54 to 70 mg/dL, following the Battelino 2023 consensus (>120 min below 70 mg/dL).
 - Dependencies use lower bounds instead of exact pins:

@@ -54,7 +54,7 @@ def time_in_target(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=False, include_th_h=False)
+    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=True, include_th_h=True)
 
 
 def time_in_tight_target(data, glycemic_target='diabetes'):
@@ -109,7 +109,7 @@ def time_in_tight_target(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=False, include_th_h=False)
+    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=True, include_th_h=True)
 
 
 def time_in_hypoglycemia(data, glycemic_target='diabetes'):
@@ -162,7 +162,7 @@ def time_in_hypoglycemia(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_below_range(data=data, th=th, include_th=True)
+    return time_in_given_below_range(data=data, th=th, include_th=False)
 
 
 def time_in_l1_hypoglycemia(data, glycemic_target='diabetes'):
@@ -217,7 +217,7 @@ def time_in_l1_hypoglycemia(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=False, include_th_h=True)
+    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=True, include_th_h=False)
 
 
 def time_in_l2_hypoglycemia(data, glycemic_target='diabetes'):
@@ -270,7 +270,7 @@ def time_in_l2_hypoglycemia(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_below_range(data=data, th=th, include_th=True)
+    return time_in_given_below_range(data=data, th=th, include_th=False)
 
 
 def time_in_hyperglycemia(data, glycemic_target='diabetes'):
@@ -323,7 +323,7 @@ def time_in_hyperglycemia(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_above_range(data=data, th=th, include_th=True)
+    return time_in_given_above_range(data=data, th=th, include_th=False)
 
 
 def time_in_l1_hyperglycemia(data, glycemic_target='diabetes'):
@@ -378,7 +378,7 @@ def time_in_l1_hyperglycemia(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=True, include_th_h=False)
+    return time_in_given_range(data=data, th_l=th_l, th_h=th_h, include_th_l=False, include_th_h=True)
 
 
 def time_in_l2_hyperglycemia(data, glycemic_target='diabetes'):
@@ -431,7 +431,7 @@ def time_in_l2_hyperglycemia(data, glycemic_target='diabetes'):
         raise RuntimeError('`glycemic_target` can be `diabetes` or `pregnancy`.')
 
     # Return the result
-    return time_in_given_above_range(data=data, th=th, include_th=True)
+    return time_in_given_above_range(data=data, th=th, include_th=False)
 
 
 def time_in_given_range(data, th_l, th_h, include_th_l=False, include_th_h=False):
