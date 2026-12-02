@@ -285,11 +285,13 @@ def auc_glucose_over_basal(data, basal):
     data: pd.DataFrame
         Pandas dataframe with a column `glucose` containing the glucose data
         to analyze (in mg/dl)
+    basal: float
+        Glucose level subtracted from the trace (in mg/dl).
 
     Returns
     -------
     auc_glucose_over_basal: float
-        The area under the glucose curve.
+        The area under the glucose curve above the basal (in mg/dl*min); values below the basal count as negative.
 
     Raises
     ------
@@ -305,7 +307,8 @@ def auc_glucose_over_basal(data, basal):
 
     References
     ----------
-    None
+    Tai, "A mathematical model for the determination of total area under glucose tolerance and other metabolic
+    curves", Diabetes Care, 1994, vol. 17, pp. 152-154. DOI: 10.2337/diacare.17.2.152.
     """
     # Check input
     check_dataframe(data)
@@ -337,6 +340,40 @@ def auc_glucose_over_basal(data, basal):
 
 
 def positive_auc_glucose(data, basal):
+    """
+    Computes the area under the glucose curve above a given basal, counting only the samples above it (ignoring nan
+    values).
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with a column `glucose` containing the glucose data
+        to analyze (in mg/dl)
+    basal: float
+        Glucose level subtracted from the trace (in mg/dl). Samples below it count as 0.
+
+    Returns
+    -------
+    positive_auc_glucose: float
+        The area under the glucose curve above the basal (in mg/dl*min), or nan with fewer than two samples.
+
+    Raises
+    ------
+    None
+
+    See Also
+    --------
+    auc_glucose_over_basal
+
+    Examples
+    --------
+    None
+
+    References
+    ----------
+    Brouns et al., "Glycaemic index methodology", Nutrition Research Reviews, 2005, vol. 18, pp. 145-171.
+    DOI: 10.1079/NRR2005100.
+    """
     check_dataframe(data)
     check_data_columns(data)
     check_homogeneous_timegrid(data)

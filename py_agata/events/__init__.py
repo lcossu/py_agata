@@ -18,6 +18,40 @@ def _validate_meal(data: pd.DataFrame):
 
 
 def after_meal_auc(data: pd.DataFrame, t_span: int = 120) -> list[tuple[datetime.datetime, float]]:
+    """
+    Computes the area under the glucose curve after each meal, with the trapezoidal rule.
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl) and a column `cho`
+        with the carbohydrate intake (in g, 0 elsewhere). Must be on a homogeneous time grid.
+    t_span: int, optional, default 120
+        Length of the window after each meal (in min).
+
+    Returns
+    -------
+    after_meal_auc: list[tuple[datetime.datetime, float]]
+        One (meal time, area) pair per sample with `cho` > 0. The area is in mg/dl*min.
+
+    Raises
+    ------
+    ValueError
+        If the `cho` column is missing or the time grid is not homogeneous.
+
+    See Also
+    --------
+    meal_response_metrics
+
+    Examples
+    --------
+    None
+
+    References
+    ----------
+    Tai, "A mathematical model for the determination of total area under glucose tolerance and other metabolic
+    curves", Diabetes Care, 1994, vol. 17, pp. 152-154. DOI: 10.2337/diacare.17.2.152.
+    """
     check_dataframe(data)
     check_data_columns(data)
     check_homogeneous_timegrid(data)
@@ -38,6 +72,48 @@ def after_meal_auc(data: pd.DataFrame, t_span: int = 120) -> list[tuple[datetime
 
 
 def meal_response_metrics(data: pd.DataFrame, pre_meal_window: int = 15, post_meal_window: int = 120) -> list[dict]:
+    """
+    Computes the glucose response to each meal: rise to peak, time to peak and baseline recovery one hour after the
+    peak.
+
+    The baseline is the mean glucose in the `pre_meal_window` before the meal. The peak is the maximum glucose in the
+    `post_meal_window` after it. The recovery is the drop from the peak to the mean glucose in the 15 min starting one
+    hour after the peak, as a percentage of the rise.
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl) and a column `cho`
+        with the carbohydrate intake (in g, 0 elsewhere). Must be on a homogeneous time grid.
+    pre_meal_window: int, optional, default 15
+        Length of the window before each meal used for the baseline (in min).
+    post_meal_window: int, optional, default 120
+        Length of the window after each meal searched for the peak (in min).
+
+    Returns
+    -------
+    meal_response_metrics: list[dict]
+        One dict per meal with keys `event_time`, `glucose_rise_to_peak` (mg/dl), `time_to_peak` (min) and
+        `percent_baseline_recovery_one_hour_after_peak` (%, nan when the rise is 0). Meals without post-meal data are
+        skipped.
+
+    Raises
+    ------
+    ValueError
+        If the `cho` column is missing or the time grid is not homogeneous.
+
+    See Also
+    --------
+    after_meal_auc
+
+    Examples
+    --------
+    None
+
+    References
+    ----------
+    Service, "Glucose variability", Diabetes, 2013, vol. 62, pp. 1398-1404. DOI: 10.2337/db12-1396.
+    """
     check_dataframe(data)
     check_data_columns(data)
     check_homogeneous_timegrid(data)
@@ -80,6 +156,38 @@ def meal_response_metrics(data: pd.DataFrame, pre_meal_window: int = 15, post_me
 
 
 def tdi(data: pd.DataFrame) -> float:
+    """
+    Computes the total daily insulin, i.e. the bolus and basal insulin delivered per day.
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with a column `glucose`, a column `bolus` with the bolus insulin (in U per sample, 0 elsewhere)
+        and a column `basal` with the basal rate (in U/min). Must be on a homogeneous time grid.
+
+    Returns
+    -------
+    tdi: float
+        The total daily insulin (in U/day), over the number of days the trace covers.
+
+    Raises
+    ------
+    ValueError
+        If the `bolus` or `basal` column is missing or the time grid is not homogeneous.
+
+    See Also
+    --------
+    None
+
+    Examples
+    --------
+    None
+
+    References
+    ----------
+    Davidson et al., "Analysis of guidelines for basal-bolus insulin dosing: basal insulin, correction factor, and
+    carbohydrate-to-insulin ratio", Endocrine Practice, 2008, vol. 14, pp. 1095-1101. DOI: 10.4158/EP.14.9.1095.
+    """
     check_dataframe(data)
     check_data_columns(data)
     check_homogeneous_timegrid(data)
