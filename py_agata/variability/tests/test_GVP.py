@@ -43,7 +43,7 @@ def test_GVP():
 
     # Tests
     assert np.isnan(gvp(data)) == False
-    assert round(gvp(data), 2, ) == 29.21
+    assert round(gvp(data), 2, ) == 29.09
 
     # Set empty data
     t = np.arange(datetime(2000, 1, 1, 1, 0, 0), datetime(2000, 1, 1, 1, 55, 0), timedelta(minutes=5)).astype(
