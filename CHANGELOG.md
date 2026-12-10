@@ -15,7 +15,7 @@
 - `visualization.plot_lasagna`: mean glucose by time of day, one row per day or per profile, colored by AGP range
 - `glycemic_transformation`: comprehensive glucose pentagon (Vigersky 2018) with `comprehensive_glucose_pentagon`, `cgp_axis_lengths` and `pgr` (prognostic glycemic risk), and `int_hyper`. Thresholds default to 70 and 180 mg/dl and can be overridden. `int_hypo` takes its threshold as a parameter
 - `error`: `dts_error_grid` (DTS Error Grid, Klonoff 2024)
-- `events` module: `after_meal_auc`, `meal_response_metrics` (peak searched in the 120 min after the meal), `tdi`
+- `events` module: `after_meal_auc`, `meal_response_metrics` (peak searched in the 120 min after the meal), `meal_bolus_timing` (delay from each meal to its bolus, with summary statistics), `tdi`
 - `inspection`: `number_days_at_least_data`
 - `processing`: `merge_additional_data`, `select_time_window`
 - `visualization` module: Plotly figures for glucose traces, events, CVGA, Poincaré, ROC histogram, LBGI/HBGI per hour, GRI, comprehensive glucose pentagon, 3D glucose, Clarke and DTS error grids, dynamic risk

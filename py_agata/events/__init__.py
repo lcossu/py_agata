@@ -155,6 +155,94 @@ def meal_response_metrics(data: pd.DataFrame, pre_meal_window: int = 15, post_me
     return metrics
 
 
+def meal_bolus_timing(data: pd.DataFrame, pre_meal_window: int = 60, post_meal_window: int = 60) -> dict:
+    """
+    Computes the delay between each meal and its insulin bolus, with summary statistics over the meals.
+
+    Meals and boluses inside the matching window are paired one to one, closest pairs first. Every sample with `bolus`
+    > 0 counts as a bolus, so remove automated microboluses and corrections beforehand.
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with a column `glucose`, a column `cho` with the carbohydrate intake (in g, 0 elsewhere) and a
+        column `bolus` with the bolus insulin (in U per sample, 0 elsewhere). Must be on a homogeneous time grid.
+    pre_meal_window: int, optional, default 60
+        Length of the window before each meal searched for the bolus (in min).
+    post_meal_window: int, optional, default 60
+        Length of the window after each meal searched for the bolus (in min).
+
+    Returns
+    -------
+    meal_bolus_timing: dict
+        Dict with two keys:
+            - events: list[dict]
+                One dict per meal with keys `event_time` and `bolus_delay` (min). The delay is negative when the bolus
+                precedes the meal, and nan when the meal has no bolus.
+            - stats: dict
+                - n_meals: number of meals.
+                - missed_percentage: meals without a bolus (% of all meals).
+                - before_percentage, with_percentage, after_percentage: boluses before, with and after the meal (% of
+                  the meals with a bolus).
+                - mean_delay, std_delay, median_delay, q1_delay, q3_delay, min_delay, max_delay: delay over the meals
+                  with a bolus (min).
+                Statistics that cannot be computed are nan.
+
+    Raises
+    ------
+    ValueError
+        If the `cho` or `bolus` column is missing or the time grid is not homogeneous.
+
+    See Also
+    --------
+    meal_response_metrics
+
+    Examples
+    --------
+    None
+
+    References
+    ----------
+    Slattery et al., "Optimal prandial timing of bolus insulin in diabetes management: a review", Diabetic Medicine,
+    2018, vol. 35, pp. 306-316. DOI: 10.1111/dme.13525.
+    """
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+    _validate_meal(data)
+    _validate_event(data, 'bolus')
+
+    meals = data.loc[data.cho > 0, 't'].tolist()
+    boluses = data.loc[data.bolus > 0, 't'].tolist()
+
+    pairs = [(m, b, (b - m).total_seconds() / 60) for m in meals for b in boluses]
+    pairs = [p for p in pairs if -pre_meal_window <= p[2] <= post_meal_window]
+
+    delays, used = {}, set()
+    for m, b, delay in sorted(pairs, key=lambda p: abs(p[2])):
+        if m not in delays and b not in used:
+            delays[m] = delay
+            used.add(b)
+
+    d = pd.Series(list(delays.values()), dtype=float)
+    stats = {
+        'n_meals': len(meals),
+        'missed_percentage': (1 - len(d) / len(meals)) * 100 if meals else np.nan,
+        'before_percentage': (d < 0).mean() * 100 if len(d) else np.nan,
+        'with_percentage': (d == 0).mean() * 100 if len(d) else np.nan,
+        'after_percentage': (d > 0).mean() * 100 if len(d) else np.nan,
+        'mean_delay': d.mean(),
+        'std_delay': d.std(),
+        'median_delay': d.median(),
+        'q1_delay': d.quantile(0.25),
+        'q3_delay': d.quantile(0.75),
+        'min_delay': d.min(),
+        'max_delay': d.max(),
+    }
+
+    return {'events': [{'event_time': m, 'bolus_delay': delays.get(m, np.nan)} for m in meals], 'stats': stats}
+
+
 def tdi(data: pd.DataFrame) -> float:
     """
     Computes the total daily insulin, i.e. the bolus and basal insulin delivered per day.

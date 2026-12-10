@@ -90,7 +90,7 @@ Every metric is also a plain function in the module of the same name, e.g. `from
 | `risk` | `dynamic_risk`, `gri_components` |
 | `glycemic_transformation` | `comprehensive_glucose_pentagon`, `cgp_axis_lengths` |
 | `inspection` | `find_nan_islands`, `find_hypoglycemic_events`, `find_hyperglycemic_events` |
-| `events` | `after_meal_auc`, `meal_response_metrics` (need a `cho` column), `tdi` (needs `bolus` and `basal` columns) |
+| `events` | `after_meal_auc`, `meal_response_metrics` (need a `cho` column), `meal_bolus_timing` (needs `cho` and `bolus` columns), `tdi` (needs `bolus` and `basal` columns) |
 | `error` | `rmse`, `mard`, `cod`, `clarke`, `dts_error_grid`, `g_rmse`, `time_delay` (compare two traces) |
 | `processing` | `detrend_glucose`, `merge_additional_data`, `select_time_window` |
 | `utils` | `to_mmol_l`, `to_mg_dl` |
