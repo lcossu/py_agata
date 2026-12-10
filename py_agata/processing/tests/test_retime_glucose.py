@@ -139,3 +139,14 @@ def test_retime_glucose_tie():
                          'glucose': [100., 120., 150.]})
     results = retime_glucose(data, 5)
     np.testing.assert_allclose(results.glucose, [110., np.nan, 150.])
+
+
+def test_retime_glucose_keeps_last_datapoint():
+    t = pd.date_range('2024-03-01', periods=4, freq='5min')
+    data = pd.DataFrame({'t': t, 'glucose': [100., 100., 100., 200.]})
+    results = retime_glucose(data, 5)
+    assert list(results.t) == list(t)
+    assert list(results.glucose) == [100., 100., 100., 200.]
+
+    # A single datapoint
+    assert list(retime_glucose(data[-1:], 5).glucose) == [200.]

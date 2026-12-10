@@ -173,7 +173,8 @@ def retime_glucose(data, timestep):
     t = pd.to_datetime(data.t.values)
     step = timedelta(minutes=timestep)
     start_time = t[0].to_pydatetime().replace(second=0)
-    new_t = pd.to_datetime(np.arange(start_time, t[-1].to_pydatetime(), step).astype(datetime))
+    n_steps = int((t[-1] - pd.Timestamp(start_time)) / step)
+    new_t = pd.to_datetime([start_time + i * step for i in range(n_steps + 1)])
 
     # Find the nearest timestamp of each datapoint (the earlier one on a tie)
     position = (t - new_t[0]) / pd.Timedelta(step)
