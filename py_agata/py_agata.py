@@ -62,6 +62,18 @@ class Agata:
     -------
     analyze_glucose_profile():
         Analyzes a single glucose profile.
+    analyze_variability():
+        Computes only the variability metrics of a single glucose profile.
+    analyze_time_in_ranges():
+        Computes only the time in ranges metrics of a single glucose profile.
+    analyze_risk():
+        Computes only the risk metrics of a single glucose profile.
+    analyze_glycemic_transformation():
+        Computes only the glycemic transformation metrics of a single glucose profile.
+    analyze_events():
+        Computes only the events metrics of a single glucose profile.
+    analyze_data_quality():
+        Computes only the data quality metrics of a single glucose profile.
     """
 
     def __init__(self, glycemic_target='diabetes'):
@@ -115,87 +127,206 @@ class Agata:
         check_data_columns(data)
         check_homogeneous_timegrid(data)
 
+        return {
+            'variability': self.analyze_variability(data),
+            'time_in_ranges': self.analyze_time_in_ranges(data),
+            'risk': self.analyze_risk(data),
+            'glycemic_transformation': self.analyze_glycemic_transformation(data),
+            'events': self.analyze_events(data),
+            'data_quality': self.analyze_data_quality(data),
+        }
+
+    def analyze_variability(self, data):
+        """
+        Computes the variability metrics of a single glucose profile.
+
+        Parameters
+        ----------
+        data: pd.DataFrame
+            Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl).
+
+        Returns
+        -------
+        results: dict
+            The `variability` entry of `analyze_glucose_profile`.
+        """
+        # Check input
+        check_dataframe(data)
+        check_data_columns(data)
+        check_homogeneous_timegrid(data)
+
         results = dict()
-
-        # Get variability metrics
-        results['variability'] = dict()
-        results['variability']['mean_glucose'] = mean_glucose(data)
-        results['variability']['median_glucose'] = median_glucose(data)
-        results['variability']['std_glucose'] = std_glucose(data)
-        results['variability']['cv_glucose'] = cv_glucose(data)
-        results['variability']['range_glucose'] = range_glucose(data)
-        results['variability']['iqr_glucose'] = iqr_glucose(data)
-        results['variability']['auc_glucose'] = auc_glucose(data)
-        results['variability']['gmi'] = gmi(data)
-        results['variability']['cogi'] = cogi(data)
-        results['variability']['conga'] = conga(data)
-        results['variability']['j_index'] = j_index(data)
-        results['variability']['mage_plus_index'] = mage_plus_index(data)
-        results['variability']['mage_minus_index'] = mage_minus_index(data)
-        results['variability']['mage_index'] = mage_index(data)
-        results['variability']['ef_index'] = ef_index(data)
-        results['variability']['modd'] = modd(data)
-        results['variability']['sddm_index'] = sddm_index(data)
-        results['variability']['sdw_index'] = sdw_index(data)
-        results['variability']['std_glucose_roc'] = std_glucose_roc(data)
+        results['mean_glucose'] = mean_glucose(data)
+        results['median_glucose'] = median_glucose(data)
+        results['std_glucose'] = std_glucose(data)
+        results['cv_glucose'] = cv_glucose(data)
+        results['range_glucose'] = range_glucose(data)
+        results['iqr_glucose'] = iqr_glucose(data)
+        results['auc_glucose'] = auc_glucose(data)
+        results['gmi'] = gmi(data)
+        results['cogi'] = cogi(data)
+        results['conga'] = conga(data)
+        results['j_index'] = j_index(data)
+        results['mage_plus_index'] = mage_plus_index(data)
+        results['mage_minus_index'] = mage_minus_index(data)
+        results['mage_index'] = mage_index(data)
+        results['ef_index'] = ef_index(data)
+        results['modd'] = modd(data)
+        results['sddm_index'] = sddm_index(data)
+        results['sdw_index'] = sdw_index(data)
+        results['std_glucose_roc'] = std_glucose_roc(data)
         r_cvga,_,_,_ = cvga(data)
-        results['variability']['cvga'] = r_cvga[0]
-        results['variability']['gvp'] = gvp(data)
-        results['variability']['mag'] = mag(data)
-        results['variability']['mad'] = mad(data)
-        results['variability']['ea1c'] = ea1c(data)
-        results['variability']['distance_traveled'] = distance_traveled(data)
-        results['variability']['li'] = li(data)
+        results['cvga'] = r_cvga[0]
+        results['gvp'] = gvp(data)
+        results['mag'] = mag(data)
+        results['mad'] = mad(data)
+        results['ea1c'] = ea1c(data)
+        results['distance_traveled'] = distance_traveled(data)
+        results['li'] = li(data)
+        results['sd1'], results['sd2'] = poincare_sd(data)
+        return results
 
-        # Get time metrics
-        results['time_in_ranges'] = dict()
-        results['time_in_ranges']['time_in_target'] = time_in_target(data, self.glycemic_target)
-        results['time_in_ranges']['time_in_tight_target'] = time_in_tight_target(data, self.glycemic_target)
-        results['time_in_ranges']['time_in_hypoglycemia'] = time_in_hypoglycemia(data, self.glycemic_target)
-        results['time_in_ranges']['time_in_l1_hypoglycemia'] = time_in_l1_hypoglycemia(data, self.glycemic_target)
-        results['time_in_ranges']['time_in_l2_hypoglycemia'] = time_in_l2_hypoglycemia(data, self.glycemic_target)
-        results['time_in_ranges']['time_in_hyperglycemia'] = time_in_hyperglycemia(data, self.glycemic_target)
-        results['time_in_ranges']['time_in_l1_hyperglycemia'] = time_in_l1_hyperglycemia(data, self.glycemic_target)
-        results['time_in_ranges']['time_in_l2_hyperglycemia'] = time_in_l2_hyperglycemia(data, self.glycemic_target)
+    def analyze_time_in_ranges(self, data):
+        """
+        Computes the time in ranges metrics of a single glucose profile.
 
-        # Get risk metrics
-        results['risk'] = dict()
-        results['risk']['adrr'] = adrr(data)
-        results['risk']['lbgi'] = lbgi(data)
-        results['risk']['hbgi'] = hbgi(data)
-        results['risk']['bgri'] = bgri(data)
-        results['risk']['gri'] = gri(data)
+        Parameters
+        ----------
+        data: pd.DataFrame
+            Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl).
 
-        # Get glycemic transformation metrics
-        results['glycemic_transformation'] = dict()
-        results['glycemic_transformation']['grade_score'] = grade_score(data)
-        results['glycemic_transformation']['grade_hypo_score'] = grade_hypo_score(data)
-        results['glycemic_transformation']['grade_hyper_score'] = grade_hyper_score(data)
-        results['glycemic_transformation']['grade_eu_score'] = grade_eu_score(data)
-        results['glycemic_transformation']['igc'] = igc(data)
-        results['glycemic_transformation']['hypo_index'] = hypo_index(data)
-        results['glycemic_transformation']['hyper_index'] = hyper_index(data)
-        results['glycemic_transformation']['mr_index'] = mr_index(data)
-        results['glycemic_transformation']['q_score'] = q_score(data)
-        results['glycemic_transformation']['gdi'] = gdi(data)
-        results['glycemic_transformation']['int_hypo'] = int_hypo(data)
-        results['glycemic_transformation']['hypo_rv'] = hypo_rv(data)
-        results['glycemic_transformation']['int_hyper'] = int_hyper(data)
-        results['glycemic_transformation']['pgr'] = pgr(data)
+        Returns
+        -------
+        results: dict
+            The `time_in_ranges` entry of `analyze_glucose_profile`.
+        """
+        # Check input
+        check_dataframe(data)
+        check_data_columns(data)
+        check_homogeneous_timegrid(data)
 
-        # Event metrics
-        results['events'] = dict()
-        results['events']['hypoglycemic_events'] = find_hypoglycemic_events_by_level(data, glycemic_target=self.glycemic_target)
-        results['events']['hyperglycemic_events'] = find_hyperglycemic_events_by_level(data, glycemic_target=self.glycemic_target)
-        results['events']['extended_hypoglycemic_events'] = find_extended_hypoglycemic_events(data)
+        results = dict()
+        results['time_in_target'] = time_in_target(data, self.glycemic_target)
+        results['time_in_tight_target'] = time_in_tight_target(data, self.glycemic_target)
+        results['time_in_hypoglycemia'] = time_in_hypoglycemia(data, self.glycemic_target)
+        results['time_in_l1_hypoglycemia'] = time_in_l1_hypoglycemia(data, self.glycemic_target)
+        results['time_in_l2_hypoglycemia'] = time_in_l2_hypoglycemia(data, self.glycemic_target)
+        results['time_in_hyperglycemia'] = time_in_hyperglycemia(data, self.glycemic_target)
+        results['time_in_l1_hyperglycemia'] = time_in_l1_hyperglycemia(data, self.glycemic_target)
+        results['time_in_l2_hyperglycemia'] = time_in_l2_hyperglycemia(data, self.glycemic_target)
+        return results
 
-        # Data quality metrics
-        results['data_quality'] = dict()
-        results['data_quality']['number_days_of_observation'] = number_days_of_observation(data)
-        results['data_quality']['missing_glucose_percentage'] = missing_glucose_percentage(data)
-        results['data_quality']['number_days_at_least_data'] = number_days_at_least_data(data)
+    def analyze_risk(self, data):
+        """
+        Computes the risk metrics of a single glucose profile.
 
-        # Return results
+        Parameters
+        ----------
+        data: pd.DataFrame
+            Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl).
+
+        Returns
+        -------
+        results: dict
+            The `risk` entry of `analyze_glucose_profile`.
+        """
+        # Check input
+        check_dataframe(data)
+        check_data_columns(data)
+        check_homogeneous_timegrid(data)
+
+        results = dict()
+        results['adrr'] = adrr(data)
+        results['lbgi'] = lbgi(data)
+        results['hbgi'] = hbgi(data)
+        results['bgri'] = bgri(data)
+        results['gri'] = gri(data)
+        return results
+
+    def analyze_glycemic_transformation(self, data):
+        """
+        Computes the glycemic transformation metrics of a single glucose profile.
+
+        Parameters
+        ----------
+        data: pd.DataFrame
+            Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl).
+
+        Returns
+        -------
+        results: dict
+            The `glycemic_transformation` entry of `analyze_glucose_profile`.
+        """
+        # Check input
+        check_dataframe(data)
+        check_data_columns(data)
+        check_homogeneous_timegrid(data)
+
+        results = dict()
+        results['grade_score'] = grade_score(data)
+        results['grade_hypo_score'] = grade_hypo_score(data)
+        results['grade_hyper_score'] = grade_hyper_score(data)
+        results['grade_eu_score'] = grade_eu_score(data)
+        results['igc'] = igc(data)
+        results['hypo_index'] = hypo_index(data)
+        results['hyper_index'] = hyper_index(data)
+        results['mr_index'] = mr_index(data)
+        results['q_score'] = q_score(data)
+        results['gdi'] = gdi(data)
+        results['int_hypo'] = int_hypo(data)
+        results['hypo_rv'] = hypo_rv(data)
+        results['int_hyper'] = int_hyper(data)
+        results['pgr'] = pgr(data)
+        return results
+
+    def analyze_events(self, data):
+        """
+        Computes the events metrics of a single glucose profile.
+
+        Parameters
+        ----------
+        data: pd.DataFrame
+            Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl).
+
+        Returns
+        -------
+        results: dict
+            The `events` entry of `analyze_glucose_profile`.
+        """
+        # Check input
+        check_dataframe(data)
+        check_data_columns(data)
+        check_homogeneous_timegrid(data)
+
+        results = dict()
+        results['hypoglycemic_events'] = find_hypoglycemic_events_by_level(data, glycemic_target=self.glycemic_target)
+        results['hyperglycemic_events'] = find_hyperglycemic_events_by_level(data, glycemic_target=self.glycemic_target)
+        results['extended_hypoglycemic_events'] = find_extended_hypoglycemic_events(data)
+        return results
+
+    def analyze_data_quality(self, data):
+        """
+        Computes the data quality metrics of a single glucose profile.
+
+        Parameters
+        ----------
+        data: pd.DataFrame
+            Pandas dataframe with a column `glucose` containing the glucose data to analyze (in mg/dl).
+
+        Returns
+        -------
+        results: dict
+            The `data_quality` entry of `analyze_glucose_profile`.
+        """
+        # Check input
+        check_dataframe(data)
+        check_data_columns(data)
+        check_homogeneous_timegrid(data)
+
+        results = dict()
+        results['number_days_of_observation'] = number_days_of_observation(data)
+        results['missing_glucose_percentage'] = missing_glucose_percentage(data)
+        results['number_days_at_least_data'] = number_days_at_least_data(data)
         return results
 
     def analyze_one_arm(self, data):
@@ -256,13 +387,14 @@ class Agata:
         metric_list = [mean_glucose, median_glucose, std_glucose, cv_glucose, range_glucose, iqr_glucose,
                        auc_glucose, gmi, cogi, conga, j_index, mage_index, mage_minus_index, mage_plus_index,
                        ef_index, modd, sddm_index, sdw_index, std_glucose_roc, _cvga_best_control_zone,
-                       gvp, mag, mad, ea1c, distance_traveled, li]
+                       gvp, mag, mad, ea1c, distance_traveled, li,
+                       lambda d: poincare_sd(d)[0], lambda d: poincare_sd(d)[1]]
         metric_list_name = ['mean_glucose', 'median_glucose', 'std_glucose', 'cv_glucose', 'range_glucose',
                             'iqr_glucose',
                             'auc_glucose', 'gmi', 'cogi', 'conga', 'j_index', 'mage_index', 'mage_minus_index',
                             'mage_plus_index',
                             'ef_index', 'modd', 'sddm_index', 'sdw_index', 'std_glucose_roc', 'cvga',
-                            'gvp', 'mag', 'mad', 'ea1c', 'distance_traveled', 'li']
+                            'gvp', 'mag', 'mad', 'ea1c', 'distance_traveled', 'li', 'sd1', 'sd2']
 
         for m in range(len(metric_list_name)):
             results["variability"][metric_list_name[m]] = dict()
@@ -580,7 +712,7 @@ class Agata:
                             'auc_glucose', 'gmi', 'cogi', 'conga', 'j_index', 'mage_index', 'mage_minus_index',
                             'mage_plus_index',
                             'ef_index', 'modd', 'sddm_index', 'sdw_index', 'std_glucose_roc', 'cvga',
-                            'gvp', 'mag', 'mad', 'ea1c', 'distance_traveled', 'li']
+                            'gvp', 'mag', 'mad', 'ea1c', 'distance_traveled', 'li', 'sd1', 'sd2']
 
         for m in metric_list_name:
             r1 = results["arm_1"]["variability"][m]["values"]

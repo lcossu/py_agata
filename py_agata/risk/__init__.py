@@ -301,6 +301,41 @@ def gri(data):
     return np.min([gri, 100])
 
 
+def gri_zone(data):
+    """
+    Returns the zone of the glycemia risk index (GRI) grid, from A (lowest risk) to E (highest risk). Each zone spans
+    20 GRI points, and a GRI on a bound belongs to the lower zone.
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with columns `t` and `glucose` containing the glucose data
+        to analyze (in mg/dl).
+
+    Returns
+    -------
+    zone: str
+        The GRI zone. It is nan without glucose values.
+
+    References
+    ----------
+    Klonoff et al., "A Glycemia Risk Index (GRI) of hypoglycemia and
+    hyperglycemia for continuous glucose monitoring validated by clinician
+    ratings", Journal of Diabetes Science and Technology, 2023, vol. 17,
+    pp. 1226-1242 (Figure 4). DOI: 10.1177/19322968221085273.
+    """
+    # Check input
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+
+    value = gri(data)
+    if np.isnan(value):
+        return np.nan
+    # Rounding keeps floating-point error from moving a GRI on a bound to the next zone
+    return 'ABCDE'[max(int(np.ceil(round(value / 20, 9))) - 1, 0)]
+
+
 def gri_components(data):
     """
     Computes the hypoglycemia and hyperglycemia components of the glycemia risk index (GRI).
@@ -335,6 +370,42 @@ def gri_components(data):
     v_high = time_in_l2_hyperglycemia(data)  # VHigh( > 250 mg / dL; > 13.9 mmol / L)
     high = time_in_l1_hyperglycemia(data)  # High( > 180–250 mg / dL; > 10.0–13.9 mmol / L)
     return v_low + 0.8 * low, v_high + 0.5 * high
+
+
+def lbgi_hbgi_hourly(data, by_hour_of_day=False) -> pd.DataFrame:
+    """
+    Computes LBGI and HBGI in 1-hour blocks.
+
+    Parameters
+    ----------
+    data : pd.DataFrame
+        DataFrame with columns 't' (datetime) and 'glucose' (mg/dL)
+    by_hour_of_day : bool, optional, default: False
+        If True, averages the blocks of each clock hour across days.
+
+    Returns
+    -------
+    pd.DataFrame
+        Columns `lbgi` and `hbgi`. Indexed by block start time, or by hour of day from 0 to 23 when
+        `by_hour_of_day` is True. Blocks without glucose values are NaN.
+    """
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+
+    hourly = data.set_index(pd.to_datetime(data['t']))['glucose'].resample('1h')
+
+    rows = {}
+    for t, block in hourly:
+        block_df = pd.DataFrame({'glucose': block.dropna(), 't': t})
+        rows[t] = (np.nan, np.nan) if block_df.empty else (lbgi(block_df), hbgi(block_df))
+    out = pd.DataFrame.from_dict(rows, orient='index', columns=['lbgi', 'hbgi'])
+    out.index.name = 't'
+
+    if by_hour_of_day:
+        out = out.groupby(out.index.hour).mean()
+        out.index.name = 'hour'
+    return out
 
 
 def dynamic_risk(data, amplification_function='tanh', maximum_amplification=2.5, amplification_rapidity=2.,

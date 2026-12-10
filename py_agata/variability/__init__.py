@@ -539,6 +539,18 @@ def cogi(data):
     return tir + tbr + gv
 
 
+def _lagged_differences(data, lag):
+    """
+    Returns the difference between each glucose sample and the last sample at least `lag` (a timedelta) older.
+    Samples without such a predecessor are left out.
+    """
+    t = pd.to_datetime(data.t).values
+    glucose = data.glucose.values
+    j = np.searchsorted(t, t - np.timedelta64(lag), side='right') - 1
+    has_past = j >= 0
+    return glucose[has_past] - glucose[j[has_past]]
+
+
 def conga(data):
     """
     Computes the Continuous Overall Net Glycemic Action (CONGA) of the given data (ignoring nan values).
@@ -581,18 +593,7 @@ def conga(data):
     # refers to)
     conga_ord = 4
 
-    # Build vectors
-    n = data.glucose.values.size
-    dc = np.empty(shape=(0,))
-
-    for i in range(1, n):
-
-        # Find the index referring to conga_ord hours ago
-        j = np.where(data.t <= (pd.to_datetime(data.t.values[i]).to_pydatetime() - timedelta(hours=conga_ord)))[0]
-
-        if not j.size == 0:
-            j = j[-1]
-            dc = np.append(dc, data.glucose.values[i] - data.glucose[j])
+    dc = _lagged_differences(data, timedelta(hours=conga_ord))
 
     # Return results
     if dc.size == 0:
@@ -1240,27 +1241,13 @@ def modd(data):
     check_data_columns(data)
     check_homogeneous_timegrid(data)
 
-    # Build vectors
-    yesterday = timedelta(minutes=1440)
+    dm = np.abs(_lagged_differences(data, timedelta(days=1)))
 
-    n = len(data)
-
-    Dm = []
-
-    for i in range(1, n):
-
-        # Find the index referring to the same time yesterday
-        j = np.where(data.t <= (pd.to_datetime(data.t.values[i]).to_pydatetime() - yesterday))[0]
-
-        if j.size > 0:  # if there is a meaningful sample in data[j]
-            j = j[-1]
-            Dm.append(abs(data.glucose.values[i] - data.glucose.values[j]))
-
-    if Dm:
-        modd = np.nanmean(Dm)
+    # Return results
+    if dm.size == 0:
+        return np.nan
     else:
-        modd = np.nan
-    return modd
+        return np.nanmean(dm)
 
 
 def sddm_index(data):
@@ -1493,7 +1480,7 @@ def cvga(glucose_profiles: pd.DataFrame | list[pd.DataFrame]):
     Parameters
     ----------
     glucose_profiles : list of pd.DataFrame or pd.DataFrame
-        Each DataFrame must have columns 'Time' and 'glucose' (in mg/dL).
+        Each DataFrame must have columns `t` and `glucose` (in mg/dL) and a homogeneous time grid.
         If a single DataFrame is provided, it is treated as a single profile.
 
     Returns
@@ -1507,15 +1494,21 @@ def cvga(glucose_profiles: pd.DataFrame | list[pd.DataFrame]):
     best_controlled_coordinates : np.ndarray
         (x, y) coordinates of the best-controlled profile.
     """
+    # Accept single DataFrame or list
+    if isinstance(glucose_profiles, pd.DataFrame):
+        glucose_profiles = [glucose_profiles]
+
+    # Check input
+    for profile in glucose_profiles:
+        check_dataframe(profile)
+        check_data_columns(profile)
+        check_homogeneous_timegrid(profile)
+
     def cvga_coordinates(max_bg, min_bg):
         x = np.clip(110 - min_bg, 0, 60)
         p = np.polyfit([110, 180, 300, 400], [0, 20, 40, 60], 3)
         y = np.polyval(p, max_bg)
         return x, y
-
-    # Accept single DataFrame or list
-    if isinstance(glucose_profiles, pd.DataFrame):
-        glucose_profiles = [glucose_profiles]
 
     n = len(glucose_profiles)
     min_bg = np.zeros(n)
@@ -1524,9 +1517,6 @@ def cvga(glucose_profiles: pd.DataFrame | list[pd.DataFrame]):
     profile_assessment = np.zeros(n)
 
     for i, profile in enumerate(glucose_profiles):
-        check_dataframe(profile)
-        if 'glucose' not in profile.columns:
-            raise ValueError('Each profile must have a glucose column.')
         glucose_values = profile['glucose'].values
         if glucose_values.size == 0 or np.all(np.isnan(glucose_values)):
             min_bg[i] = np.nan
@@ -2023,3 +2013,208 @@ def li(data, interval=60):
     # sum(d^2 / h) over n pairs, divided by the n * h / 168 weeks they cover
     h = interval / 60
     return 168 * np.mean(d ** 2) / h ** 2
+
+
+def poincare_sd(data):
+    """
+    Computes the SD1 and SD2 axes of the Poincaré plot (glucose[n] vs glucose[n+1]), ignoring nan values.
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with a column `glucose` containing the glucose data
+        to analyze (in mg/dl)
+
+    Returns
+    -------
+    sd1: float
+        Spread across the identity line (in mg/dl).
+    sd2: float
+        Spread along the identity line (in mg/dl).
+    """
+    # Check input
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+
+    x = data.glucose.values[:-1]
+    y = data.glucose.values[1:]
+    return np.nanstd((y - x) / np.sqrt(2)), np.nanstd((y + x) / np.sqrt(2))
+
+
+def _prepare_agp_dataframe(data: pd.DataFrame) -> pd.DataFrame:
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+
+    df = data.copy()
+    df['t'] = pd.to_datetime(df['t'])
+    df = df.sort_values('t').dropna(subset=['t'])
+    if df.empty:
+        raise ValueError('`data` must contain at least one valid timestamp.')
+
+    df['minute_of_day'] = df['t'].dt.hour * 60 + df['t'].dt.minute + df['t'].dt.second / 60
+    df['day'] = df['t'].dt.normalize()
+    return df
+
+
+def agp_percentiles(glucose_profiles, bin_minutes: int = 15, smooth_bins: int = 3) -> pd.DataFrame:
+    """
+    Computes the Ambulatory Glucose Profile (AGP) percentile curves over the time of day.
+    Samples of all profiles are pooled in time-of-day bins, and each percentile is smoothed with a circular
+    moving average across midnight.
+
+    Parameters
+    ----------
+    glucose_profiles : pd.DataFrame or list of pd.DataFrame
+        One glucose profile or a list of glucose profiles. Each dataframe must contain
+        columns `t` and `glucose` and have a homogeneous time grid.
+    bin_minutes : int, optional, default: 15
+        Width of the time-of-day bins in minutes.
+    smooth_bins : int, optional, default: 3
+        Half-width of the moving average window in bins.
+
+    Returns
+    -------
+    pd.DataFrame
+        Columns `p05`, `p25`, `p50`, `p75` and `p95` in mg/dL, indexed by minute of day from 0 to 1440
+        (bin centers, plus both day edges).
+
+    References
+    ----------
+    Battelino et al., "Clinical targets for continuous glucose monitoring data
+    interpretation: recommendations from the international consensus on time in
+    range", Diabetes Care, 2019, vol. 42, pp. 1593-1603. DOI: 10.2337/dci19-0028.
+    """
+    if isinstance(glucose_profiles, pd.DataFrame):
+        glucose_profiles = [glucose_profiles]
+
+    # Check input
+    for profile in glucose_profiles:
+        check_dataframe(profile)
+        check_data_columns(profile)
+        check_homogeneous_timegrid(profile)
+
+    data = pd.concat([_prepare_agp_dataframe(d) for d in glucose_profiles], ignore_index=True)
+    data = data.dropna(subset=['glucose'])
+    if data.empty:
+        raise ValueError('`glucose_profiles` must contain at least one non-NaN glucose value.')
+
+    # Pool samples in time-of-day bins, then smooth circularly across midnight
+    bins = (data['minute_of_day'] // bin_minutes) * bin_minutes
+    agp = data.groupby(bins)['glucose'].quantile([0.05, 0.25, 0.50, 0.75, 0.95]).unstack()
+    agp.columns = ['p05', 'p25', 'p50', 'p75', 'p95']
+    agp = agp.reindex(np.arange(0, 1440, bin_minutes)).interpolate(limit_direction='both')
+    padded = pd.concat([agp.iloc[-smooth_bins:], agp, agp.iloc[:smooth_bins]])
+    agp = padded.rolling(2 * smooth_bins + 1, center=True, min_periods=1).mean().iloc[smooth_bins:-smooth_bins]
+    agp.index = agp.index + bin_minutes / 2
+
+    # Close the curve at both ends of the day
+    edges = agp.iloc[[0, -1]].mean()
+    agp.loc[0] = edges
+    agp.loc[1440] = edges
+    return agp.sort_index()
+
+
+def roc_histogram(data, bin_width=0.25) -> pd.DataFrame:
+    """
+    Computes the histogram of the glucose rate of change between consecutive samples.
+
+    Parameters
+    ----------
+    data : pandas.DataFrame
+        Pandas dataframe with columns `t` and `glucose` (in mg/dl).
+    bin_width : float, optional, default: 0.25
+        Bin width in mg/dL/min. Bins are aligned to multiples of `bin_width`.
+
+    Returns
+    -------
+    pd.DataFrame
+        Columns `bin_start` and `bin_end` (mg/dL/min) and `count` (samples), one row per non-empty bin.
+    """
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+
+    # The sampling time needs at least two samples
+    if data.t.values.size < 2:
+        return pd.DataFrame({'bin_start': [], 'bin_end': [], 'count': []})
+
+    ts = (pd.to_datetime(data.t.values[1]) - pd.to_datetime(data.t.values[0])).total_seconds() / 60
+    roc = np.diff(data.glucose.values) / ts
+    roc = roc[~np.isnan(roc)]
+
+    counts = pd.Series(np.floor(roc / bin_width) * bin_width).value_counts().sort_index()
+    return pd.DataFrame({'bin_start': counts.index, 'bin_end': counts.index + bin_width, 'count': counts.values})
+
+
+def mean_glucose_by_time_of_day(data, bin_minutes=60, by_day=True) -> pd.DataFrame:
+    """
+    Computes the mean glucose in time-of-day bins, ignoring nan values.
+
+    Parameters
+    ----------
+    data: pd.DataFrame
+        Pandas dataframe with columns `t` and `glucose` containing the glucose data to analyze (in mg/dl).
+    bin_minutes: int, optional, default: 60
+        Width of the time-of-day bins (in min).
+    by_day: bool, optional, default: True
+        If True, returns one row per day. If False, returns one row pooling all days.
+
+    Returns
+    -------
+    pd.DataFrame
+        Mean glucose (in mg/dl), with one column per bin labeled by its first minute of day. Bins without glucose
+        values are nan.
+    """
+    # Check input
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+
+    df = _prepare_agp_dataframe(data)
+    df['bin'] = (df['minute_of_day'] // bin_minutes) * bin_minutes
+    if by_day:
+        means = df.groupby(['day', 'bin'])['glucose'].mean().unstack()
+    else:
+        means = df.groupby('bin')['glucose'].mean().to_frame().T
+    return means.reindex(columns=np.arange(0, 1440, bin_minutes))
+
+
+def agp_summary(glucose_profiles) -> dict:
+    """
+    Summarizes the Ambulatory Glucose Profile (AGP) curves of `agp_percentiles`, pooling all profiles.
+
+    Parameters
+    ----------
+    glucose_profiles : pd.DataFrame or list of pd.DataFrame
+        One glucose profile or a list of glucose profiles. Each dataframe must contain
+        columns `t` and `glucose` and have a homogeneous time grid.
+
+    Returns
+    -------
+    dict
+        - overnight_median: mean of the median curve between 00:00 and 06:00 (in mg/dl)
+        - overnight_p25_min: lowest value of the 25th percentile curve between 00:00 and 06:00 (in mg/dl)
+        - peak_median: highest value of the median curve (in mg/dl)
+        - peak_minute: minute of day of `peak_median`
+        - mean_iqr_width: mean distance between the 25th and 75th percentile curves (in mg/dl)
+    """
+    if isinstance(glucose_profiles, pd.DataFrame):
+        glucose_profiles = [glucose_profiles]
+
+    # Check input
+    for profile in glucose_profiles:
+        check_dataframe(profile)
+        check_data_columns(profile)
+        check_homogeneous_timegrid(profile)
+
+    agp = agp_percentiles(glucose_profiles)
+    night = agp.loc[0:360]
+    return {
+        'overnight_median': night['p50'].mean(),
+        'overnight_p25_min': night['p25'].min(),
+        'peak_median': agp['p50'].max(),
+        'peak_minute': agp['p50'].idxmax(),
+        'mean_iqr_width': (agp['p75'] - agp['p25']).mean(),
+    }

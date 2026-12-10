@@ -5,25 +5,30 @@
 ### Added
 
 - `Agata` reports new metrics in all three entrypoints:
-  - `variability`: `gvp`, `mag`, `mad`, `ea1c`, `distance_traveled`, `li`
+  - `variability`: `gvp`, `mag`, `mad`, `ea1c`, `distance_traveled`, `li`, `sd1`, `sd2`
   - `glycemic_transformation`: `q_score`, `gdi`, `int_hypo`, `hypo_rv`, `int_hyper`, `pgr`
   - `data_quality`: `number_days_at_least_data`
+- `Agata` computes one metric family at a time with `analyze_variability`, `analyze_time_in_ranges`, `analyze_risk`, `analyze_glycemic_transformation`, `analyze_events` and `analyze_data_quality`
 - `variability`: `positive_auc_glucose`, `sample_entropy`, `multiscale_entropy`
 - `variability`: `glucodensity` (Matabuena 2021) and `glucodensity_distance` (2-Wasserstein distance between glucose distributions)
+- `variability`: `poincare_sd` (SD1 and SD2 of the Poincaré plot)
 - `variability`: `li` (Lability Index, Ryan 2004, CGM readings paired 60 min apart)
 - `visualization.plot_glucodensity`: glucodensity curves over the target range, analyzed profile in green and reference in black
 - `visualization.plot_lasagna`: mean glucose by time of day, one row per day or per profile, colored by AGP range
 - `glycemic_transformation`: comprehensive glucose pentagon (Vigersky 2018) with `comprehensive_glucose_pentagon`, `cgp_axis_lengths` and `pgr` (prognostic glycemic risk), and `int_hyper`. Thresholds default to 70 and 180 mg/dl and can be overridden. `int_hypo` takes its threshold as a parameter
 - `error`: `dts_error_grid` (DTS Error Grid, Klonoff 2024)
-- `events` module: `after_meal_auc`, `meal_response_metrics` (peak searched in the 120 min after the meal), `meal_bolus_timing` (delay from each meal to its bolus, with summary statistics), `tdi`
+- `events` module: `after_meal_auc`, `meal_response_metrics` (baseline, peak, rise and recovery, with the peak searched in the 120 min after the meal), `meal_bolus_timing` (delay from each meal to its bolus, with summary statistics), `tdi`
 - `inspection`: `number_days_at_least_data`
 - `processing`: `merge_additional_data`, `select_time_window`
 - `visualization` module: Plotly figures for glucose traces, events, CVGA, Poincaré, ROC histogram, LBGI/HBGI per hour, GRI, comprehensive glucose pentagon, 3D glucose, Clarke and DTS error grids, dynamic risk
   - One shared style, with `width` and `height` parameters on every plot
 - `visualization.export_agp_pdf`: one-page AGP report (IDC AGP v5 layout, type 1 diabetes targets)
-- `visualization.agp_percentiles`: AGP percentile curves over the time of day, pooled across profiles
-- `visualization.lbgi_hbgi_hourly`: LBGI and HBGI per 1-hour block, or averaged by hour of day
-- `visualization.roc_histogram`: rate-of-change histogram counts
+- `variability.agp_percentiles`: AGP percentile curves over the time of day, pooled across profiles
+- `risk.lbgi_hbgi_hourly`: LBGI and HBGI per 1-hour block, or averaged by hour of day
+- `variability.agp_summary`: overnight, peak and spread values of the AGP curves
+- `variability.mean_glucose_by_time_of_day`: mean glucose in time-of-day bins, per day or pooled
+- `variability.roc_histogram`: rate-of-change histogram counts
+- `risk.gri_zone`: GRI zone from A to E (Klonoff 2023). A GRI of exactly 20, 40, 60 or 80 belongs to the lower zone, also in the AGP report
 - `risk.gri_components`: hypoglycemia and hyperglycemia components of GRI
 - `visualization.plot_meal_response`: glucose around one meal with the baseline and peak of `meal_response_metrics`
 - Support for pandas 3
@@ -46,6 +51,8 @@
 - `li` returns nan with a warning when 60 min is not a multiple of the sampling time, so `Agata` no longer fails on such grids
 - `roc_histogram`, `plot_roc_histogram` and `plot_poincare` check for a homogeneous time grid, which their pairing of consecutive samples assumes
 - `risk.dynamic_risk` no longer prints a debug value on every call
+- `conga` and `modd` look up past samples with numpy instead of a Python loop. On 90 days of 5-minute data, `analyze_glucose_profile` drops from 8.5 s to 1.4 s, with identical values.
+- `cvga` checks for a homogeneous time grid, as the other metrics do
 - `sample_entropy` and `multiscale_entropy` compare windows with numpy instead of a pairwise Python loop. On 13 days of 5-minute data, `sample_entropy` drops from 73 s to 0.2 s, with identical values.
 - `detrend_glucose`, `impute_glucose` and `retime_glucose` returned unmodified data under pandas 3 (chained assignment).
 - `compare_two_arms` now selects tests as MATLAB AGATA `compareTwoArms` does. P-values can change from 0.0.8.

@@ -93,9 +93,9 @@ def meal_response_metrics(data: pd.DataFrame, pre_meal_window: int = 15, post_me
     Returns
     -------
     meal_response_metrics: list[dict]
-        One dict per meal with keys `event_time`, `glucose_rise_to_peak` (mg/dl), `time_to_peak` (min) and
-        `percent_baseline_recovery_one_hour_after_peak` (%, nan when the rise is 0). Meals without post-meal data are
-        skipped.
+        One dict per meal with keys `event_time`, `baseline_glucose` (mg/dl), `peak_glucose` (mg/dl),
+        `glucose_rise_to_peak` (mg/dl), `time_to_peak` (min) and `percent_baseline_recovery_one_hour_after_peak`
+        (%, nan when the rise is 0). Meals without post-meal data are skipped.
 
     Raises
     ------
@@ -147,7 +147,9 @@ def meal_response_metrics(data: pd.DataFrame, pre_meal_window: int = 15, post_me
 
         metrics.append({
             'event_time': e,
-            'glucose_rise_to_peak': peak_glucose - baseline_glucose,
+            'baseline_glucose': baseline_glucose,
+            'peak_glucose': peak_glucose,
+            'glucose_rise_to_peak': rise,
             'time_to_peak': time_to_peak,
             'percent_baseline_recovery_one_hour_after_peak': percent_recovery
         })

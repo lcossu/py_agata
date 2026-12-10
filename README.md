@@ -67,12 +67,13 @@ stats["risk"]["gri"]["p"]
 | Entrypoint | Shape |
 |---|---|
 | `analyze_glucose_profile` | `results[family][metric]` is a scalar; events are dicts |
+| `analyze_<family>` | `results[metric]`, one family of `analyze_glucose_profile` |
 | `analyze_one_arm` | `results[family][metric]` has `values`, `mean`, `std`, `median`, `prc_5`, `prc_25`, `prc_75`, `prc_95` |
 | `compare_two_arms` | `(arms, stats)`; `arms` has `arm_1` and `arm_2`; `stats[family][metric]` has `p` and `h` |
 
 | Family | Metrics |
 |---|---|
-| `variability` | `mean_glucose`, `median_glucose`, `std_glucose`, `cv_glucose`, `range_glucose`, `iqr_glucose`, `auc_glucose`, `gmi`, `cogi`, `conga`, `j_index`, `mage_index`, `mage_plus_index`, `mage_minus_index`, `ef_index`, `modd`, `sddm_index`, `sdw_index`, `std_glucose_roc`, `cvga`, `gvp`, `mag`, `mad`, `ea1c`, `distance_traveled`, `li` |
+| `variability` | `mean_glucose`, `median_glucose`, `std_glucose`, `cv_glucose`, `range_glucose`, `iqr_glucose`, `auc_glucose`, `gmi`, `cogi`, `conga`, `j_index`, `mage_index`, `mage_plus_index`, `mage_minus_index`, `ef_index`, `modd`, `sddm_index`, `sdw_index`, `std_glucose_roc`, `cvga`, `gvp`, `mag`, `mad`, `ea1c`, `distance_traveled`, `li`, `sd1`, `sd2` |
 | `time_in_ranges` | `time_in_target`, `time_in_tight_target`, `time_in_hypoglycemia`, `time_in_l1_hypoglycemia`, `time_in_l2_hypoglycemia`, `time_in_hyperglycemia`, `time_in_l1_hyperglycemia`, `time_in_l2_hyperglycemia` |
 | `risk` | `adrr`, `lbgi`, `hbgi`, `bgri`, `gri` |
 | `glycemic_transformation` | `grade_score`, `grade_hypo_score`, `grade_hyper_score`, `grade_eu_score`, `igc`, `hypo_index`, `hyper_index`, `mr_index`, `q_score`, `gdi`, `int_hypo`, `hypo_rv`, `int_hyper`, `pgr` |
@@ -105,9 +106,9 @@ Every metric is also a plain function in the module of the same name, e.g. `from
 - `plot_clarke_error_grid`, `plot_dts_error_grid` (return `(fig, percentages)`)
 
 `export_agp_pdf` writes a one-page AGP report to PDF (IDC AGP v5 layout, type 1 diabetes targets).
-`agp_percentiles` returns the AGP percentile curves (5th to 95th) over the time of day, pooled across profiles.
+`variability.agp_percentiles` returns the AGP percentile curves (5th to 95th) over the time of day, pooled across profiles, and `variability.agp_summary` summarizes them.
 
-`lbgi_hbgi_hourly` returns the LBGI and HBGI values that `plot_lbgi_hbgi_hourly` draws, per 1-hour block or averaged by hour of day. `roc_histogram` returns the counts behind `plot_roc_histogram`, and `risk.gri_components` returns the GRI grid coordinates behind `plot_gri`.
+`risk.lbgi_hbgi_hourly` returns the LBGI and HBGI values that `plot_lbgi_hbgi_hourly` draws, per 1-hour block or averaged by hour of day. `variability.roc_histogram` returns the counts behind `plot_roc_histogram`, `variability.mean_glucose_by_time_of_day` returns the values behind `plot_lasagna`, and `risk.gri_components` returns the GRI grid coordinates behind `plot_gri`.
 
 Every plot takes `width` and `height` in pixels. Defaults suit each plot (900×450 for time series, 600×600 for grids). Pass `None` to let the figure fill its container, e.g. in a web page.
 

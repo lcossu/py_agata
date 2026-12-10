@@ -714,6 +714,11 @@ def pgr(data, th_l=70., th_h=180.):
     Vigersky et al. "The Comprehensive Glucose Pentagon: A Glucose-Centric Composite Metric for Assessing Glycemic
     Control in Persons With Diabetes." J Diabetes Sci Technol. 2018;12(1):114-123. doi:10.1177/1932296817718561
     """
+    # Check input
+    check_dataframe(data)
+    check_data_columns(data)
+    check_homogeneous_timegrid(data)
+
     cgp = comprehensive_glucose_pentagon(data, th_l, th_h)
     if np.isnan(cgp['mean_glucose']):
         return np.nan

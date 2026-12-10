@@ -12,13 +12,14 @@ from plotly.subplots import make_subplots
 from py_agata.error import clarke, dts_error_grid, _DTS_BORDERS
 from py_agata.glycemic_transformation import CGP_AXES, CGP_HEALTHY, cgp_axis_lengths, comprehensive_glucose_pentagon, pgr
 from py_agata.input_validator import check_dataframe, check_data_columns, check_homogeneous_timegrid
-from py_agata.risk import lbgi, hbgi, gri, gri_components, dynamic_risk
+from py_agata.risk import lbgi_hbgi_hourly, gri, gri_zone, gri_components, dynamic_risk
 from py_agata.events import meal_response_metrics
 from py_agata.inspection import missing_glucose_percentage
 from py_agata.time_in_ranges import time_in_target, time_in_hypoglycemia, time_in_hyperglycemia, \
     time_in_l1_hypoglycemia, time_in_l2_hypoglycemia, time_in_l1_hyperglycemia, time_in_l2_hyperglycemia, \
     time_in_tight_target
-from py_agata.variability import mean_glucose, median_glucose, std_glucose, cv_glucose, gmi, glucodensity
+from py_agata.variability import mean_glucose, median_glucose, std_glucose, cv_glucose, gmi, glucodensity, \
+    agp_percentiles, mean_glucose_by_time_of_day, poincare_sd, roc_histogram, _prepare_agp_dataframe
 
 # Trace colors: glucose data, reference or baseline, analyzed method, and the hypo/hyper thresholds
 CGM_COLOR = 'steelblue'
@@ -430,38 +431,6 @@ def plot_dts_error_grid(data, reference_col='reference_glucose', predicted_col='
     return fig, percentages
 
 
-def roc_histogram(data, bin_width=0.25) -> pd.DataFrame:
-    """
-    Computes the histogram of the glucose rate of change between consecutive samples.
-
-    Parameters
-    ----------
-    data : pandas.DataFrame
-        Pandas dataframe with columns `t` and `glucose` (in mg/dl).
-    bin_width : float, optional, default: 0.25
-        Bin width in mg/dL/min. Bins are aligned to multiples of `bin_width`.
-
-    Returns
-    -------
-    pd.DataFrame
-        Columns `bin_start` and `bin_end` (mg/dL/min) and `count` (samples), one row per non-empty bin.
-    """
-    check_dataframe(data)
-    check_data_columns(data)
-    check_homogeneous_timegrid(data)
-
-    # The sampling time needs at least two samples
-    if data.t.values.size < 2:
-        return pd.DataFrame({'bin_start': [], 'bin_end': [], 'count': []})
-
-    ts = (pd.to_datetime(data.t.values[1]) - pd.to_datetime(data.t.values[0])).total_seconds() / 60
-    roc = np.diff(data.glucose.values) / ts
-    roc = roc[~np.isnan(roc)]
-
-    counts = pd.Series(np.floor(roc / bin_width) * bin_width).value_counts().sort_index()
-    return pd.DataFrame({'bin_start': counts.index, 'bin_end': counts.index + bin_width, 'count': counts.values})
-
-
 def plot_roc_histogram(data, width=700, height=450):
     """
     Plots the histogram of the glucose rate of change between consecutive samples.
@@ -591,9 +560,7 @@ def plot_poincare(data, font_size=14, width=600, height=600):
     x = glucose[:-1]
     y = glucose[1:]
 
-    # SD1 is the spread across the identity line, SD2 the spread along it
-    sd1 = np.nanstd((y - x) / np.sqrt(2))
-    sd2 = np.nanstd((y + x) / np.sqrt(2))
+    sd1, sd2 = poincare_sd(data)
     theta = np.linspace(0, 2 * np.pi, 200)
     ellipse_x = np.nanmean(x) + (sd2 * np.cos(theta) - sd1 * np.sin(theta)) / np.sqrt(2)
     ellipse_y = np.nanmean(y) + (sd2 * np.cos(theta) + sd1 * np.sin(theta)) / np.sqrt(2)
@@ -690,10 +657,9 @@ def plot_meal_response(data, meal_time, before=30, after=180, above=180, below=7
     t = pd.to_datetime(data['t'])
     window = data[(t >= meal_time - pd.Timedelta(minutes=before)) & (t <= meal_time + pd.Timedelta(minutes=after))]
 
-    # Baseline is the mean of the 15 min before the meal, as in meal_response_metrics
+    # The baseline is drawn over the 15 min before the meal that define it
     peak_time = meal_time + pd.Timedelta(minutes=meal['time_to_peak'])
-    peak = window.loc[pd.to_datetime(window['t']) == peak_time, 'glucose'].iloc[0]
-    baseline = peak - meal['glucose_rise_to_peak']
+    peak, baseline = meal['peak_glucose'], meal['baseline_glucose']
 
     fig = _glucose_figure(window, above, below, width, height)
 
@@ -709,42 +675,6 @@ def plot_meal_response(data, meal_time, before=30, after=180, above=180, below=7
     fig.add_vline(x=meal_time, line=dict(color='dimgray', width=1, dash='dot'), row='all', col=1)
     fig.update_layout(legend=dict(orientation='h', x=1, xanchor='right', y=1.02, yanchor='bottom'))
     return fig
-
-
-def lbgi_hbgi_hourly(data, by_hour_of_day=False) -> pd.DataFrame:
-    """
-    Computes LBGI and HBGI in 1-hour blocks.
-
-    Parameters
-    ----------
-    data : pd.DataFrame
-        DataFrame with columns 't' (datetime) and 'glucose' (mg/dL)
-    by_hour_of_day : bool, optional, default: False
-        If True, averages the blocks of each clock hour across days.
-
-    Returns
-    -------
-    pd.DataFrame
-        Columns `lbgi` and `hbgi`. Indexed by block start time, or by hour of day from 0 to 23 when
-        `by_hour_of_day` is True. Blocks without glucose values are NaN.
-    """
-    check_dataframe(data)
-    check_data_columns(data)
-    check_homogeneous_timegrid(data)
-
-    hourly = data.set_index(pd.to_datetime(data['t']))['glucose'].resample('1h')
-
-    rows = {}
-    for t, block in hourly:
-        block_df = pd.DataFrame({'glucose': block.dropna(), 't': t})
-        rows[t] = (np.nan, np.nan) if block_df.empty else (lbgi(block_df), hbgi(block_df))
-    out = pd.DataFrame.from_dict(rows, orient='index', columns=['lbgi', 'hbgi'])
-    out.index.name = 't'
-
-    if by_hour_of_day:
-        out = out.groupby(out.index.hour).mean()
-        out.index.name = 'hour'
-    return out
 
 
 def plot_lbgi_hbgi_hourly(data, font_size=14, width=900, height=400):
@@ -897,24 +827,6 @@ def plot_glucose_events(data, events: dict, above=180, below=70, width=900, heig
     return fig
 
 
-def _prepare_agp_dataframe(data: pd.DataFrame) -> pd.DataFrame:
-    check_dataframe(data)
-    check_data_columns(data)
-    check_homogeneous_timegrid(data)
-
-    df = data.copy()
-    df['t'] = pd.to_datetime(df['t'])
-    df = df.sort_values('t').dropna(subset=['t'])
-    if df.empty:
-        raise ValueError('`data` must contain at least one valid timestamp.')
-
-    df['minute_of_day'] = df['t'].dt.hour * 60 + df['t'].dt.minute + df['t'].dt.second / 60
-    df['day'] = df['t'].dt.normalize()
-    return df
-
-
-
-
 # Colors and thresholds of the IDC AGP Report v5
 
 _AGP_COLORS = {
@@ -938,57 +850,6 @@ def _agp_ticks():
     return ticks, labels
 
 
-def agp_percentiles(glucose_profiles, bin_minutes: int = 15, smooth_bins: int = 3) -> pd.DataFrame:
-    """
-    Computes the Ambulatory Glucose Profile (AGP) percentile curves over the time of day.
-    Samples of all profiles are pooled in time-of-day bins, and each percentile is smoothed with a circular
-    moving average across midnight.
-
-    Parameters
-    ----------
-    glucose_profiles : pd.DataFrame or list of pd.DataFrame
-        One glucose profile or a list of glucose profiles. Each dataframe must contain
-        columns `t` and `glucose` and have a homogeneous time grid.
-    bin_minutes : int, optional, default: 15
-        Width of the time-of-day bins in minutes.
-    smooth_bins : int, optional, default: 3
-        Half-width of the moving average window in bins.
-
-    Returns
-    -------
-    pd.DataFrame
-        Columns `p05`, `p25`, `p50`, `p75` and `p95` in mg/dL, indexed by minute of day from 0 to 1440
-        (bin centers, plus both day edges).
-
-    References
-    ----------
-    Battelino et al., "Clinical targets for continuous glucose monitoring data
-    interpretation: recommendations from the international consensus on time in
-    range", Diabetes Care, 2019, vol. 42, pp. 1593-1603. DOI: 10.2337/dci19-0028.
-    """
-    if isinstance(glucose_profiles, pd.DataFrame):
-        glucose_profiles = [glucose_profiles]
-    data = pd.concat([_prepare_agp_dataframe(d) for d in glucose_profiles], ignore_index=True)
-    data = data.dropna(subset=['glucose'])
-    if data.empty:
-        raise ValueError('`glucose_profiles` must contain at least one non-NaN glucose value.')
-
-    # Pool samples in time-of-day bins, then smooth circularly across midnight
-    bins = (data['minute_of_day'] // bin_minutes) * bin_minutes
-    agp = data.groupby(bins)['glucose'].quantile([0.05, 0.25, 0.50, 0.75, 0.95]).unstack()
-    agp.columns = ['p05', 'p25', 'p50', 'p75', 'p95']
-    agp = agp.reindex(np.arange(0, 1440, bin_minutes)).interpolate(limit_direction='both')
-    padded = pd.concat([agp.iloc[-smooth_bins:], agp, agp.iloc[:smooth_bins]])
-    agp = padded.rolling(2 * smooth_bins + 1, center=True, min_periods=1).mean().iloc[smooth_bins:-smooth_bins]
-    agp.index = agp.index + bin_minutes / 2
-
-    # Close the curve at both ends of the day
-    edges = agp.iloc[[0, -1]].mean()
-    agp.loc[0] = edges
-    agp.loc[1440] = edges
-    return agp.sort_index()
-
-
 def _build_agp_summary(data: pd.DataFrame) -> dict:
     t = data['t'].dropna()
     start, end = t.min().normalize(), t.max().normalize()
@@ -1002,6 +863,7 @@ def _build_agp_summary(data: pd.DataFrame) -> dict:
         'cv_glucose': cv_glucose(data),
         'titr': time_in_tight_target(data),
         'gri': gri(data),
+        'gri_zone': gri_zone(data),
         'very_high': time_in_l2_hyperglycemia(data),
         'high': time_in_l1_hyperglycemia(data),
         'target': time_in_target(data),
@@ -1067,8 +929,7 @@ def _agp_draw_statistics(fig, summary: dict, th: dict):
     row(0.647, 'Time in Tight Range (70-140 mg/dL)', f"{summary['titr']:.1f}%")
 
     # GRI zones A-E span 20 points each
-    zone = 'ABCDE'[min(int(summary['gri'] // 20), 4)]
-    row(0.630, 'Glycemia Risk Index (GRI)', f"{summary['gri']:.0f} (Zone {zone})")
+    row(0.630, 'Glycemia Risk Index (GRI)', f"{summary['gri']:.0f} (Zone {summary['gri_zone']})")
 
 
 def _agp_draw_time_in_ranges(fig, summary: dict, th: dict):
@@ -1288,13 +1149,7 @@ def plot_lasagna(glucose_profiles, bin_minutes=60, labels=None, width=900, heigh
     bins = np.arange(0, 1440, bin_minutes)
     rows = []
     for d in profiles:
-        df = _prepare_agp_dataframe(d)
-        df['bin'] = (df['minute_of_day'] // bin_minutes) * bin_minutes
-        if by_day:
-            means = df.groupby(['day', 'bin'])['glucose'].mean().unstack()
-        else:
-            means = df.groupby('bin')['glucose'].mean().to_frame().T
-        rows.append(means.reindex(columns=bins))
+        rows.append(mean_glucose_by_time_of_day(d, bin_minutes=bin_minutes, by_day=by_day))
     z = pd.concat(rows)
     y = [day.strftime('%d %b') for day in z.index] if by_day else labels
 

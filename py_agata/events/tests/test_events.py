@@ -25,6 +25,7 @@ def test_tdi():
 
 def test_meal_response_metrics():
     m = meal_response_metrics(_day())[0]
+    assert m['peak_glucose'] - m['baseline_glucose'] == m['glucose_rise_to_peak']
     assert m['glucose_rise_to_peak'] == 100.
     assert m['time_to_peak'] == 30.
     assert m['percent_baseline_recovery_one_hour_after_peak'] == 75.
