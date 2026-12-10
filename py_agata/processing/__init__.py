@@ -170,40 +170,18 @@ def retime_glucose(data, timestep):
     check_dataframe(data)
     check_data_columns(data)
 
-    data_temp = copy(data)
-    start_time = pd.to_datetime(data_temp.t.values[0]).to_pydatetime()
-    start_time = start_time.replace(second=0)
-    end_time = pd.to_datetime(data_temp.t.values[-1]).to_pydatetime()
+    t = pd.to_datetime(data.t.values)
+    step = timedelta(minutes=timestep)
+    start_time = t[0].to_pydatetime().replace(second=0)
+    new_t = pd.to_datetime(np.arange(start_time, t[-1].to_pydatetime(), step).astype(datetime))
 
-    new_t = np.arange(start_time, end_time, timedelta(minutes=timestep)).astype(datetime)
-    values = np.empty(new_t.size)
-    values.fill(np.nan)
+    # Find the nearest timestamp of each datapoint (the earlier one on a tie)
+    position = (t - new_t[0]) / pd.Timedelta(step)
+    idx_near = np.clip(np.ceil(position - 0.5), 0, len(new_t) - 1).astype(int)
 
-    dr = {'t': new_t, 'glucose': values, 'k': values}
-    data_retimed = pd.DataFrame(data=dr)
-
-    data_temp = data_temp.drop(np.where(np.isnan(data_temp.glucose.values))[0]).reset_index().drop(columns='index')
-
-    t_list = pd.to_datetime(data_retimed.t.values).to_pydatetime().tolist()
-
-    for t in range(data_temp.shape[0]):
-
-        # Find the nearest timestamp
-        t_temp = pd.to_datetime(data_temp.t.values[t]).to_pydatetime()
-        distances = [abs(x - t_temp).total_seconds() for x in t_list]
-        idx_near = np.where(min(distances) == np.array(distances))[0][0]
-
-        # Manage conflicts computing their average
-        if np.isnan(data_retimed.glucose[idx_near]):
-            data_retimed.loc[idx_near, "glucose"] = data_temp.glucose[t]
-            data_retimed.loc[idx_near, "k"] = 1
-        else:
-            data_retimed.loc[idx_near, "glucose"] += data_temp.glucose[t]
-            data_retimed.loc[idx_near, "k"] += 1
-
-    # Compute the average and remove column 'k'
-    data_retimed.glucose = np.divide(data_retimed.glucose, data_retimed.k)
-    data_retimed = data_retimed.drop(columns='k')
+    # Manage conflicts computing their average
+    glucose = data.glucose.groupby(idx_near).mean().reindex(range(len(new_t)))
+    data_retimed = pd.DataFrame({'t': new_t, 'glucose': glucose.values})
 
     return data_retimed
 

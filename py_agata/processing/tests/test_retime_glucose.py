@@ -108,3 +108,34 @@ def test_retime_glucose():
     assert pd.to_datetime(results.t.values[0]).to_pydatetime().minute == 0
     assert pd.to_datetime(results.t.values[1]).to_pydatetime().minute == 12
     assert pd.to_datetime(results.t.values[2]).to_pydatetime().minute == 24
+
+
+def test_retime_glucose_matches_exhaustive_search():
+    """
+    Each datapoint goes to the nearest timestamp of the grid (the earlier one on a tie), and conflicts are averaged.
+    """
+    rng = np.random.default_rng(0)
+    for timestep in (1, 5, 7, 10, 15):
+        n = 288
+        t = pd.date_range('2024-03-01 00:02:31', periods=n, freq='5min')
+        t = t + pd.to_timedelta(rng.integers(-100, 100, n), unit='s')
+        data = pd.DataFrame({'t': t, 'glucose': rng.uniform(40, 400, n)})
+        data.loc[rng.random(n) < 0.05, 'glucose'] = np.nan
+        data = data[rng.random(n) > 0.1]
+        data = pd.concat([data, data.iloc[[3, 50]]]).sort_values('t')
+
+        results = retime_glucose(data, timestep)
+
+        bins = [[] for _ in range(len(results))]
+        for t_i, g_i in zip(data.t, data.glucose):
+            if not np.isnan(g_i):
+                bins[np.argmin(np.abs(results.t - t_i).values)].append(g_i)
+        expected = [np.mean(b) if b else np.nan for b in bins]
+        np.testing.assert_allclose(results.glucose, expected)
+
+
+def test_retime_glucose_tie():
+    data = pd.DataFrame({'t': pd.to_datetime(['2024-03-01 00:00:00', '2024-03-01 00:02:30', '2024-03-01 00:12:00']),
+                         'glucose': [100., 120., 150.]})
+    results = retime_glucose(data, 5)
+    np.testing.assert_allclose(results.glucose, [110., np.nan, 150.])

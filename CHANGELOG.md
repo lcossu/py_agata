@@ -54,6 +54,7 @@
 - `conga` and `modd` look up past samples with numpy instead of a Python loop. On 90 days of 5-minute data, `analyze_glucose_profile` drops from 8.5 s to 1.4 s, with identical values.
 - `cvga` checks for a homogeneous time grid, as the other metrics do
 - `sample_entropy` and `multiscale_entropy` compare windows with numpy instead of a pairwise Python loop. On 13 days of 5-minute data, `sample_entropy` drops from 73 s to 0.2 s, with identical values.
+- `retime_glucose` finds the nearest grid time with arithmetic instead of a search over the whole grid. On 28 days of 5-minute data it drops from 7.3 s to 1 ms, with identical values.
 - `detrend_glucose`, `impute_glucose` and `retime_glucose` returned unmodified data under pandas 3 (chained assignment).
 - `compare_two_arms` now selects tests as MATLAB AGATA `compareTwoArms` does. P-values can change from 0.0.8.
   - Gaussian samples with `is_paired=True` use the paired t-test. 0.0.8 always ran the unpaired one.
